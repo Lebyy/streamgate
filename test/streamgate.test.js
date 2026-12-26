@@ -159,3 +159,33 @@ test("CLI help exits 0", () => {
   assert.equal(result.status, 0);
   assert.match(result.stdout, /Usage: streamgate/);
 });
+
+test("dynamo #16212 fixture flags the incomplete first call and single-call mode", () => {
+  const text = spawnSync("cat", [fixture("dynamo-16212.sse")], { encoding: "utf8" }).stdout;
+  const report = analyzeChatStream(text);
+  assert.equal(report.ok, false);
+  assert.ok(report.findings.some((f) => f.code === "missing_tool_call_id"));
+  assert.ok(report.findings.some((f) => f.code === "incomplete_first_call_shadows_later"));
+  assert.equal(report.toolCalls.length, 2);
+
+  const single = analyzeChatStream(text, { parallelToolCalls: false });
+  assert.ok(single.findings.some((f) => f.code === "too_many_tool_calls"));
+});
+
+test("single-tool-call mode passes one complete call", () => {
+  const text = sse(
+    chunk([{ index: 0, delta: { tool_calls: [{ index: 0, id: "call_a", type: "function", function: { name: "w", arguments: "{}" } }] }, finish_reason: null }]),
+    chunk([{ index: 0, delta: {}, finish_reason: "tool_calls" }]),
+    "[DONE]",
+  );
+  const report = analyzeChatStream(text, { parallelToolCalls: false });
+  assert.equal(report.ok, true);
+  assert.equal(report.findings.length, 0);
+});
+
+test("CLI --single-tool-call flags two calls", () => {
+  const result = runCli(["--file", fixture("conforming.sse"), "--single-tool-call"]);
+  assert.equal(result.status, 1);
+  const report = JSON.parse(result.stdout);
+  assert.ok(report.findings.some((f) => f.code === "too_many_tool_calls"));
+});

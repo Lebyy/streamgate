@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { analyzeChatStream, formatReport } from "./analyzer.js";
 
-const USAGE = `Usage: streamgate --file <stream.sse> [--format json|text] [--allow-missing-done]
+const USAGE = `Usage: streamgate --file <stream.sse> [--format json|text] [--allow-missing-done] [--single-tool-call]
 
 Validate an OpenAI-compatible chat-completion SSE stream.
 Exit 0: conforming. Exit 1: findings. Exit 2: invalid input/usage.`;
@@ -18,6 +18,7 @@ async function main() {
         file: { type: "string" },
         format: { type: "string", default: "json" },
         "allow-missing-done": { type: "boolean", default: false },
+        "single-tool-call": { type: "boolean", default: false },
         help: { type: "boolean", short: "h" },
       },
       allowPositionals: false,
@@ -39,7 +40,7 @@ async function main() {
     throw new InputError(`Could not read stream file: ${values.file}`);
   }
 
-  const report = analyzeChatStream(text, { requireDone: !values["allow-missing-done"] });
+  const report = analyzeChatStream(text, { requireDone: !values["allow-missing-done"], parallelToolCalls: !values["single-tool-call"] });
   process.stdout.write(values.format === "text" ? `${formatReport(report)}\n` : `${JSON.stringify(report, null, 2)}\n`);
   return report.ok ? 0 : 1;
 }

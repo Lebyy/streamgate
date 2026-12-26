@@ -52,5 +52,5 @@ export interface StreamReport {
 
 export function parseSSE(text: string): SSEEvent[];
 export function splitSSEEvents(text: string): string[];
-export function analyzeChatStream(sseText: string, options?: { requireDone?: boolean }): StreamReport;
+export function analyzeChatStream(sseText: string, options?: { requireDone?: boolean; parallelToolCalls?: boolean }): StreamReport;
 export function formatReport(report: StreamReport): string;

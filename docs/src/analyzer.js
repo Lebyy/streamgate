@@ -10,10 +10,11 @@ function finding(code, message, extra = {}) {
  * Analyze an OpenAI-compatible chat completion SSE stream.
  * Deterministic: no network, no model, no provider calls.
  * @param {string} sseText
- * @param {{requireDone?: boolean}} [options]
+ * @param {{requireDone?: boolean, parallelToolCalls?: boolean}} [options]
  */
 export function analyzeChatStream(sseText, options = {}) {
   const requireDone = options.requireDone !== false;
+  const parallelToolCalls = options.parallelToolCalls !== false;
   const events = parseSSE(sseText);
   const findings = [];
   const toolCalls = new Map();
@@ -145,6 +146,16 @@ export function analyzeChatStream(sseText, options = {}) {
   }
 
   const hasToolCalls = calls.length > 0;
+  if (!parallelToolCalls && calls.length > 1) {
+    findings.push(finding("too_many_tool_calls", `parallel_tool_calls is false but ${calls.length} tool calls were emitted.`, { toolCallCount: calls.length }));
+  }
+  const first = calls.find((c) => c.index === 0);
+  if (first && (first.id === null || first.name === null)) {
+    const laterComplete = calls.some((c) => c.index !== 0 && c.id !== null && c.name !== null);
+    if (laterComplete) {
+      findings.push(finding("incomplete_first_call_shadows_later", "Tool call 0 is identity-incomplete while a complete later call exists; a client that selects index 0 can drop the valid later call.", { toolCallIndex: 0 }));
+    }
+  }
   if (hasToolCalls && !finishReasons.includes("tool_calls")) {
     findings.push(finding("finish_reason_missing_for_tool_calls", "Stream emitted tool calls but no finish_reason \"tool_calls\".", { finishReasons }));
   }

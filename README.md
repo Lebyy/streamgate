@@ -8,7 +8,7 @@ Paste a captured SSE response and get a deterministic report on **tool-call iden
 
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A520-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![Runtime dependencies](https://img.shields.io/badge/runtime_dependencies-0-4F8CFF?style=for-the-badge)](#-scope-and-limits)
-[![Tests](https://img.shields.io/badge/tests-17_passing-2DE2BD?style=for-the-badge&logo=githubactions&logoColor=white)](test/streamgate.test.js)
+[![Tests](https://img.shields.io/badge/tests-20_passing-2DE2BD?style=for-the-badge&logo=githubactions&logoColor=white)](test/streamgate.test.js)
 [![License](https://img.shields.io/badge/license-MIT-22C55E?style=for-the-badge)](LICENSE)
 [![Status](https://img.shields.io/badge/status-MVP-FFC857?style=for-the-badge)](#-scope-and-limits)
 
@@ -23,7 +23,7 @@ Paste a captured SSE response and get a deterministic report on **tool-call iden
 OpenAI-compatible servers and gateways all emit the same shape — SSE `data:` chunks with `choices[].delta.tool_calls[]` — but small divergences break clients:
 
 - [rkllama #453](https://github.com/Ftelf/rkllama/issues/453) (2026-12-25): a tool call has only a name and arguments; "Ollama also sends an `id` and the `index` of the call. A client that needs them, for example to put `tool_call_id` into the tool result, has to invent them."
-- [dynamo #16212](https://github.com/ai-dynamo/dynamo/issues/16212) (2026-10-12): with `parallel_tool_calls: false`, streaming "can forward identity-incomplete call 0 deltas" and exclude a complete later call.
+- [dynamo #16212](https://github.com/ai-dynamo/dynamo/issues/16212) (2026-10-12): with `parallel_tool_calls: false`, streaming "can forward identity-incomplete call 0 deltas" and exclude a complete later call. The `fixtures/dynamo-16212.sse` fixture and `--single-tool-call` mode reproduce this shape.
 
 This MVP takes the smallest independently useful slice: **an offline parser + analyzer over a captured stream**.
 
@@ -61,6 +61,7 @@ npm run bench
 
 ```sh
 node src/cli.js --file fixtures/missing-id.sse --format text
+node src/cli.js --file fixtures/dynamo-16212.sse --single-tool-call
 ```
 
 Exit codes: `0` conforming · `1` findings · `2` invalid input/usage.
@@ -79,6 +80,8 @@ Open the page, paste a stream, or load one of the four sample fixtures. Everythi
 | Invariant | Finding code |
 |---|---|
 | Tool call has an `id` | `missing_tool_call_id` |
+| Index 0 is identity-complete when a later call is complete | `incomplete_first_call_shadows_later` |
+| One tool call when `parallel_tool_calls` is false | `too_many_tool_calls` |
 | Tool call has a function `name` | `missing_tool_call_name` |
 | Tool-call deltas have a non-negative `index` | `missing_tool_call_index` |
 | Indexes are contiguous from `0` | `tool_call_index_gap` |
@@ -115,7 +118,7 @@ TypeScript declarations are included at `types/index.d.ts`.
 
 ## 🧪 Tests
 
-`npm test` runs the Node.js test runner across parser, analyzer, CLI, and all four fixtures. Current suite: **17 passing tests**.
+`npm test` runs the Node.js test runner across parser, analyzer, CLI, and all five fixtures. Current suite: **20 passing tests**.
 
 ## 🔍 Scope and limits
 
@@ -123,6 +126,7 @@ TypeScript declarations are included at `types/index.d.ts`.
 - ✅ comments, multi-line `data:`, CRLF, unterminated final event
 - ✅ tool-call reconstruction, parallel calls, index and identity checks
 - ✅ CLI, browser playground, TypeScript declarations
+- ✅ `--single-tool-call` mode for `parallel_tool_calls: false` captures
 - ❌ no live endpoint probing, proxy, or network
 - ❌ no semantic argument validation, tool execution, or model calls
 - ❌ no Responses API, Anthropic events, or provider-specific extensions yet
