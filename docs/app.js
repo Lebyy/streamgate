@@ -1,4 +1,4 @@
-import { analyzeChatStream } from "../src/analyzer.js";
+import { analyzeChatStream } from "./src/analyzer.js";
 
 const $ = (id) => document.getElementById(id);
 const streamEl = $("stream");
@@ -74,7 +74,7 @@ copyBtn.addEventListener("click", async () => {
 document.querySelectorAll("[data-sample]").forEach((button) => {
   button.addEventListener("click", async () => {
     try {
-      const response = await fetch(`../fixtures/${button.dataset.sample}`);
+      const response = await fetch(`fixtures/${button.dataset.sample}`);
       streamEl.value = await response.text();
       analyze();
       statusEl.textContent = `Loaded ${button.dataset.sample}.`;
