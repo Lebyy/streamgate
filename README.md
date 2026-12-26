@@ -39,6 +39,15 @@ This MVP takes the smallest independently useful slice: **an offline parser + an
 
 Requires **Node.js 20+**. No install step for the repo itself.
 
+### Install as a package
+
+```sh
+npm install @lebyy/streamgate
+npx streamgate --file stream.sse
+```
+
+> Not yet published to npm. The tarball is publish-ready; install from a local `npm pack` tarball until the first release is published.
+
 ```sh
 npm test
 npm run demo
@@ -81,7 +90,7 @@ npm run playground
 # http://localhost:4173/docs/
 ```
 
-Open the page, paste a stream, or load one of the four sample fixtures. Everything runs in the browser — nothing is uploaded.
+Open the page, paste a stream, or load one of the six sample fixtures. Everything runs in the browser — nothing is uploaded.
 
 ## 🧭 What it checks
 
