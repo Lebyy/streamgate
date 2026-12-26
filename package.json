@@ -15,7 +15,7 @@
   "bin": {
     "streamgate": "./src/cli.js"
   },
-  "files": ["src", "types", "public", "README.md", "LICENSE"],
+  "files": ["src", "types", "public", "assets", "README.md", "LICENSE"],
   "scripts": {
     "test": "node --test",
     "demo": "node src/cli.js --file fixtures/conforming.sse",
