@@ -1,0 +1,161 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseSSE } from "../src/sse.js";
+import { analyzeChatStream, formatReport } from "../src/analyzer.js";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const CLI = join(ROOT, "src", "cli.js");
+const fixture = (name) => join(ROOT, "fixtures", name);
+const runCli = (args) => spawnSync(process.execPath, [CLI, ...args], { encoding: "utf8" });
+const chunk = (choices, extra = {}) => JSON.stringify({ id: "chatcmpl_t", object: "chat.completion.chunk", created: 1, model: "test-model", choices, ...extra });
+const sse = (...chunks) => chunks.map((c) => `data: ${typeof c === "string" ? c : JSON.stringify(c)}\n\n`).join("");
+
+test("parseSSE handles comments, multiline data, CRLF, and final unterminated event", () => {
+  const events = parseSSE(": ping\r\nevent: message\r\ndata: a\r\ndata: b\r\n\r\ndata: last");
+  assert.equal(events.length, 2);
+  assert.equal(events[0].data, "a\nb");
+  assert.equal(events[1].data, "last");
+});
+
+test("parseSSE rejects non-string input", () => {
+  assert.throws(() => parseSSE(null), /SSE input must be a string/);
+});
+
+test("conforming fixture passes with two tool calls reconstructed", () => {
+  const report = analyzeChatStream(spawnSync("cat", [fixture("conforming.sse")], { encoding: "utf8" }).stdout);
+  assert.equal(report.ok, true);
+  assert.equal(report.summary.model, "demo-model");
+  assert.equal(report.summary.done, true);
+  assert.equal(report.summary.toolCallCount, 2);
+  assert.equal(report.toolCalls[0].id, "call_a");
+  assert.deepEqual(report.toolCalls[0].argumentsParsed, { path: "/a" });
+  assert.equal(report.toolCalls[1].id, "call_b");
+  assert.deepEqual(report.findings, []);
+});
+
+test("missing tool-call id is reported", () => {
+  const text = sse(
+    chunk([{ index: 0, delta: { tool_calls: [{ index: 0, type: "function", function: { name: "w", arguments: "{}" } }] }, finish_reason: null }]),
+    chunk([{ index: 0, delta: {}, finish_reason: "tool_calls" }]),
+    "[DONE]",
+  );
+  const report = analyzeChatStream(text);
+  assert.equal(report.ok, false);
+  assert.equal(report.findings[0].code, "missing_tool_call_id");
+});
+
+test("missing tool-call name is reported", () => {
+  const text = sse(
+    chunk([{ index: 0, delta: { tool_calls: [{ index: 0, id: "call_a", type: "function", function: { arguments: "{}" } }] }, finish_reason: null }]),
+    chunk([{ index: 0, delta: {}, finish_reason: "tool_calls" }]),
+    "[DONE]",
+  );
+  const report = analyzeChatStream(text);
+  assert.ok(report.findings.some((f) => f.code === "missing_tool_call_name"));
+});
+
+test("missing tool-call index is reported", () => {
+  const text = sse(
+    chunk([{ index: 0, delta: { tool_calls: [{ id: "call_a", type: "function", function: { name: "w", arguments: "{}" } }] }, finish_reason: null }]),
+    chunk([{ index: 0, delta: {}, finish_reason: "tool_calls" }]),
+    "[DONE]",
+  );
+  const report = analyzeChatStream(text);
+  assert.ok(report.findings.some((f) => f.code === "missing_tool_call_index"));
+});
+
+test("index gaps are reported", () => {
+  const report = analyzeChatStream(spawnSync("cat", [fixture("index-gap.sse")], { encoding: "utf8" }).stdout);
+  assert.equal(report.ok, false);
+  assert.deepEqual(report.findings.find((f) => f.code === "tool_call_index_gap").missingIndexes, [1]);
+});
+
+test("duplicate and conflicting tool-call ids are reported", () => {
+  const text = sse(
+    chunk([{ index: 0, delta: { tool_calls: [
+      { index: 0, id: "call_same", type: "function", function: { name: "a", arguments: "{}" } },
+      { index: 1, id: "call_same", type: "function", function: { name: "b", arguments: "{}" } },
+    ] }, finish_reason: null }]),
+    chunk([{ index: 0, delta: { tool_calls: [{ index: 0, id: "call_changed", function: { arguments: "{}" } }] }, finish_reason: null }]),
+    chunk([{ index: 0, delta: {}, finish_reason: "tool_calls" }]),
+    "[DONE]",
+  );
+  const report = analyzeChatStream(text);
+  assert.ok(report.findings.some((f) => f.code === "duplicate_tool_call_id"));
+  assert.ok(report.findings.some((f) => f.code === "conflicting_tool_call_id"));
+});
+
+test("invalid tool arguments JSON is reported", () => {
+  const text = sse(
+    chunk([{ index: 0, delta: { tool_calls: [{ index: 0, id: "call_a", type: "function", function: { name: "w", arguments: "{bad" } }] }, finish_reason: null }]),
+    chunk([{ index: 0, delta: {}, finish_reason: "tool_calls" }]),
+    "[DONE]",
+  );
+  const report = analyzeChatStream(text);
+  assert.ok(report.findings.some((f) => f.code === "invalid_tool_arguments"));
+});
+
+test("finish reason and [DONE] invariants are reported", () => {
+  const noDone = analyzeChatStream(spawnSync("cat", [fixture("no-done.sse")], { encoding: "utf8" }).stdout);
+  assert.equal(noDone.findings[0].code, "missing_done");
+
+  const mismatch = analyzeChatStream(sse(
+    chunk([{ index: 0, delta: { tool_calls: [{ index: 0, id: "call_a", type: "function", function: { name: "w", arguments: "{}" } }] }, finish_reason: null }]),
+    chunk([{ index: 0, delta: {}, finish_reason: "stop" }]),
+    "[DONE]",
+  ));
+  assert.ok(mismatch.findings.some((f) => f.code === "finish_reason_missing_for_tool_calls"));
+
+  const falsePositive = analyzeChatStream(sse(
+    chunk([{ index: 0, delta: { content: "hi" }, finish_reason: "tool_calls" }]),
+    "[DONE]",
+  ));
+  assert.ok(falsePositive.findings.some((f) => f.code === "finish_reason_tool_calls_without_calls"));
+});
+
+test("event after [DONE] and duplicate [DONE] are reported", () => {
+  const report = analyzeChatStream(sse("[DONE]", chunk([{ index: 0, delta: { content: "late" }, finish_reason: "stop" }]), "[DONE]"));
+  assert.ok(report.findings.some((f) => f.code === "event_after_done"));
+  assert.ok(report.findings.some((f) => f.code === "duplicate_done"));
+});
+
+test("invalid JSON and malformed chunk shapes are reported", () => {
+  const report = analyzeChatStream(sse("not json", { id: "x" }));
+  assert.ok(report.findings.some((f) => f.code === "invalid_json"));
+  assert.ok(report.findings.some((f) => f.code === "invalid_chunk_shape"));
+});
+
+test("formatReport is human-readable", () => {
+  const report = analyzeChatStream(sse("[DONE]"));
+  assert.match(formatReport(report), /^PASS — 0 chunk\(s\)/);
+});
+
+test("CLI conforming fixture exits 0", () => {
+  const result = runCli(["--file", fixture("conforming.sse")]);
+  assert.equal(result.status, 0);
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.ok, true);
+  assert.equal(report.toolCalls.length, 2);
+});
+
+test("CLI bad fixture exits 1 and text format is readable", () => {
+  const result = runCli(["--file", fixture("missing-id.sse"), "--format", "text"]);
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /^FAIL —/);
+  assert.match(result.stdout, /missing_tool_call_id/);
+});
+
+test("CLI missing file exits 2", () => {
+  const result = runCli(["--file", join(ROOT, "fixtures", "nope.sse")]);
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /Could not read stream file/);
+});
+
+test("CLI help exits 0", () => {
+  const result = runCli(["--help"]);
+  assert.equal(result.status, 0);
+  assert.match(result.stdout, /Usage: streamgate/);
+});

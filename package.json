@@ -1,0 +1,35 @@
+{
+  "name": "@lebyy/streamgate",
+  "version": "0.1.0",
+  "description": "Offline SSE conformance engine for OpenAI-compatible chat streams",
+  "type": "module",
+  "main": "./src/index.js",
+  "types": "./types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts",
+      "import": "./src/index.js"
+    },
+    "./cli": "./src/cli.js"
+  },
+  "bin": {
+    "streamgate": "./src/cli.js"
+  },
+  "files": ["src", "types", "public", "README.md", "LICENSE"],
+  "scripts": {
+    "test": "node --test",
+    "demo": "node src/cli.js --file fixtures/conforming.sse",
+    "demo:bad": "node src/cli.js --file fixtures/missing-id.sse",
+    "bench": "node scripts/bench.js",
+    "playground": "python3 -m http.server 4173"
+  },
+  "keywords": ["openai", "sse", "streaming", "conformance", "tool-calls", "llm", "testing"],
+  "author": "Lebyy",
+  "license": "MIT",
+  "repository": {"type": "git", "url": "git+https://github.com/Lebyy/streamgate.git"},
+  "bugs": {"url": "https://github.com/Lebyy/streamgate/issues"},
+  "homepage": "https://github.com/Lebyy/streamgate#readme",
+  "publishConfig": {"access": "public"},
+  "sideEffects": false,
+  "engines": {"node": ">=20"}
+}

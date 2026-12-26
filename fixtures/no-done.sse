@@ -1,0 +1,1 @@
+data: {"id":"chatcmpl_4","object":"chat.completion.chunk","created":1766700000,"model":"demo-model","choices":[{"index":0,"delta":{"content":"hi"},"finish_reason":"stop"}]}
