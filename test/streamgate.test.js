@@ -189,3 +189,82 @@ test("CLI --single-tool-call flags two calls", () => {
   const report = JSON.parse(result.stdout);
   assert.ok(report.findings.some((f) => f.code === "too_many_tool_calls"));
 });
+
+import { analyzeResponsesStream, detectProtocol } from "../src/responses.js";
+
+test("detectProtocol distinguishes chat and Responses streams", () => {
+  const chat = spawnSync("cat", [fixture("conforming.sse")], { encoding: "utf8" }).stdout;
+  const responses = spawnSync("cat", [fixture("responses-conforming.sse")], { encoding: "utf8" }).stdout;
+  assert.equal(detectProtocol(chat), "chat");
+  assert.equal(detectProtocol(responses), "responses");
+});
+
+test("Responses conforming fixture reconstructs the function call", () => {
+  const text = spawnSync("cat", [fixture("responses-conforming.sse")], { encoding: "utf8" }).stdout;
+  const report = analyzeResponsesStream(text);
+  assert.equal(report.protocol, "responses");
+  assert.equal(report.ok, true);
+  assert.equal(report.summary.done, true);
+  assert.equal(report.summary.toolCallCount, 1);
+  assert.equal(report.toolCalls[0].id, "call_demo_1");
+  assert.equal(report.toolCalls[0].itemId, "fc_demo_1");
+  assert.equal(report.toolCalls[0].name, "get_weather");
+  assert.deepEqual(report.toolCalls[0].argumentsParsed, { location: "Paris" });
+});
+
+test("Responses fixture reports missing call_id and invalid arguments", () => {
+  const text = spawnSync("cat", [fixture("responses-bad.sse")], { encoding: "utf8" }).stdout;
+  const report = analyzeResponsesStream(text);
+  assert.equal(report.ok, false);
+  assert.ok(report.findings.some((f) => f.code === "missing_tool_call_id"));
+  assert.ok(report.findings.some((f) => f.code === "invalid_tool_arguments"));
+});
+
+test("Responses ordering and terminal invariants are reported", () => {
+  const event = (type, extra = {}) => `event: ${type}\ndata: ${JSON.stringify({ type, ...extra })}\n\n`;
+  const text = [
+    event("response.output_item.added", { output_index: 0, item: { id: "fc_1", type: "function_call", call_id: "call_1", name: "w", arguments: "{}" } }),
+    event("response.output_item.added", { output_index: 0, item: { id: "fc_2", type: "function_call", call_id: "call_1", name: "w", arguments: "{}" } }),
+    event("response.function_call_arguments.delta", { item_id: "fc_9", output_index: 2, delta: "{}" }),
+    event("response.output_item.done", { output_index: 3, item: { id: "fc_3", type: "function_call", call_id: "call_3", name: "w", arguments: "{}" } }),
+    event("response.completed", { response: { id: "resp_1", status: "completed" } }),
+    event("response.output_item.added", { output_index: 4, item: { id: "fc_4", type: "function_call", call_id: "call_4", name: "w", arguments: "{}" } }),
+  ].join("");
+  const report = analyzeResponsesStream(text);
+  const codes = report.findings.map((f) => f.code);
+  assert.ok(codes.includes("duplicate_tool_call_id"));
+  assert.ok(codes.includes("unknown_output_item"));
+  assert.ok(codes.includes("output_item_done_without_added"));
+  assert.ok(codes.includes("event_after_terminal"));
+  assert.ok(codes.includes("missing_output_item_done"));
+});
+
+test("Responses terminal and argument-done invariants", () => {
+  const event = (type, extra = {}) => `event: ${type}\ndata: ${JSON.stringify({ type, ...extra })}\n\n`;
+  const noTerminal = event("response.output_item.added", { output_index: 0, item: { id: "fc_1", type: "function_call", call_id: "call_1", name: "w", arguments: "{}" } });
+  assert.ok(analyzeResponsesStream(noTerminal).findings.some((f) => f.code === "missing_terminal_event"));
+
+  const mismatch = [
+    event("response.output_item.added", { output_index: 0, item: { id: "fc_1", type: "function_call", call_id: "call_1", name: "w", arguments: "" } }),
+    event("response.function_call_arguments.delta", { item_id: "fc_1", output_index: 0, delta: "{\"a\":1}" }),
+    event("response.function_call_arguments.done", { item_id: "fc_1", output_index: 0, arguments: "{\"a\":2}" }),
+    event("response.output_item.done", { output_index: 0, item: { id: "fc_1", type: "function_call", call_id: "call_1", name: "w", arguments: "{\"a\":2}" } }),
+    event("response.completed", { response: { id: "resp_1", status: "completed" } }),
+  ].join("");
+  assert.ok(analyzeResponsesStream(mismatch).findings.some((f) => f.code === "arguments_done_mismatch"));
+});
+
+test("CLI auto-detects the Responses fixture", () => {
+  const result = runCli(["--file", fixture("responses-conforming.sse")]);
+  assert.equal(result.status, 0);
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.protocol, "responses");
+  assert.equal(report.ok, true);
+});
+
+test("CLI reports the bad Responses fixture with exit 1", () => {
+  const result = runCli(["--file", fixture("responses-bad.sse"), "--format", "text"]);
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /^FAIL —/);
+  assert.match(result.stdout, /missing_tool_call_id/);
+});

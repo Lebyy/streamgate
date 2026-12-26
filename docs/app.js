@@ -1,4 +1,5 @@
 import { analyzeChatStream } from "./src/analyzer.js";
+import { analyzeResponsesStream, detectProtocol } from "./src/responses.js";
 
 const $ = (id) => document.getElementById(id);
 const streamEl = $("stream");
@@ -21,6 +22,7 @@ function render(report) {
   verdictEl.className = `verdict ${report.ok ? "pass" : "fail"}`;
   const s = report.summary;
   summaryEl.innerHTML = [
+    cell("protocol", report.protocol ?? "chat"),
     cell("chunks", s.chunks),
     cell("tool calls", s.toolCallCount),
     cell("done", s.done ? "yes" : "no"),
@@ -54,7 +56,8 @@ function escapeHtml(value) {
 
 function analyze() {
   try {
-    render(analyzeChatStream(streamEl.value));
+    const protocol = detectProtocol(streamEl.value);
+    render(protocol === "responses" ? analyzeResponsesStream(streamEl.value) : analyzeChatStream(streamEl.value));
   } catch (error) {
     statusEl.textContent = `Error: ${error.message}`;
   }

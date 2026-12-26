@@ -5,3 +5,10 @@
 - `index-gap.sse` — tool-call indexes 0 and 2, missing 1.
 - `no-done.sse` — a complete text stream without `[DONE]`.
 - `dynamo-16212.sse` — tool call index 0 is identity-incomplete while call index 1 is complete; reproduces the `dynamo #16212` selection hazard.
+
+## Responses API fixtures
+
+These follow the documented OpenAI Responses API streaming event family (synthetic, not captured vendor output):
+
+- `responses-conforming.sse` — `response.created`, one function call with `call_id`/`name`, argument deltas, arguments.done, output_item.done, and `response.completed`.
+- `responses-bad.sse` — the same shape with no `call_id` and arguments that are not valid JSON.

@@ -54,3 +54,5 @@ export function parseSSE(text: string): SSEEvent[];
 export function splitSSEEvents(text: string): string[];
 export function analyzeChatStream(sseText: string, options?: { requireDone?: boolean; parallelToolCalls?: boolean }): StreamReport;
 export function formatReport(report: StreamReport): string;
+export function analyzeResponsesStream(sseText: string, options?: { requireTerminal?: boolean }): StreamReport;
+export function detectProtocol(sseText: string): "chat" | "responses";

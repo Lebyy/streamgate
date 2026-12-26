@@ -167,6 +167,7 @@ export function analyzeChatStream(sseText, options = {}) {
   }
 
   return {
+    protocol: "chat",
     ok: findings.length === 0,
     summary: {
       events: events.length,
