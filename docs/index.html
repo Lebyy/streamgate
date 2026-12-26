@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>StreamGate — OpenAI SSE conformance playground</title>
+  <meta name="description" content="Paste an OpenAI-compatible chat stream and get a deterministic conformance report: tool-call identity, indexes, finish reasons, and [DONE]." />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="noise" aria-hidden="true"></div>
+  <header class="wrap hero">
+    <div class="hero-copy">
+      <p class="eyebrow">OPENAI-COMPATIBLE SSE · DETERMINISTIC · OFFLINE</p>
+      <h1>See what the stream <span>actually</span> said.</h1>
+      <p class="lede">Paste a captured chat-completion stream. StreamGate reconstructs text and tool calls, then reports identity, index, ordering, finish-reason, and termination violations.</p>
+      <div class="hero-actions">
+        <a class="btn primary" href="#playground">Open the playground</a>
+        <a class="btn" href="https://github.com/Lebyy/streamgate">View source</a>
+      </div>
+    </div>
+    <img class="hero-art" src="../assets/banner.svg" alt="StreamGate banner: SSE chunks pass through a conformance gate into a structured report" />
+  </header>
+
+  <main class="wrap">
+    <section class="stats" aria-label="Project facts">
+      <div><strong>0</strong><span>runtime dependencies</span></div>
+      <div><strong>17</strong><span>tests passing</span></div>
+      <div><strong>0</strong><span>network calls</span></div>
+      <div><strong>3</strong><span>entry points: library, CLI, browser</span></div>
+    </section>
+
+    <section id="playground" class="playground" aria-labelledby="playground-title">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">PLAYGROUND</p>
+          <h2 id="playground-title">Paste a stream. Read the findings.</h2>
+        </div>
+        <p class="hint">Everything runs in this tab. Nothing is uploaded.</p>
+      </div>
+
+      <div class="grid">
+        <section class="panel input-panel">
+          <div class="panel-head">
+            <h3>stream.sse</h3>
+            <div class="samples" role="group" aria-label="Sample streams">
+              <button type="button" class="chip" data-sample="conforming.sse">Conforming</button>
+              <button type="button" class="chip" data-sample="missing-id.sse">Missing id</button>
+              <button type="button" class="chip" data-sample="index-gap.sse">Index gap</button>
+              <button type="button" class="chip" data-sample="no-done.sse">No [DONE]</button>
+            </div>
+          </div>
+          <label class="sr-only" for="stream">SSE stream</label>
+          <textarea id="stream" spellcheck="false" aria-describedby="stream-help">data: {"id":"chatcmpl_demo","object":"chat.completion.chunk","created":1766700000,"model":"demo-model","choices":[{"index":0,"delta":{"content":"Hello "},"finish_reason":null}]}
+
+data: {"id":"chatcmpl_demo","object":"chat.completion.chunk","created":1766700000,"model":"demo-model","choices":[{"index":0,"delta":{"content":"world."},"finish_reason":"stop"}]}
+
+data: [DONE]</textarea>
+          <p id="stream-help" class="hint">Paste raw <code>data:</code> lines, comments, or multi-line events.</p>
+          <div class="row">
+            <button type="button" id="analyze" class="btn primary">Analyze stream</button>
+            <button type="button" id="copy" class="btn">Copy JSON</button>
+            <span id="status" class="status" role="status" aria-live="polite"></span>
+          </div>
+        </section>
+
+        <section class="panel output-panel" aria-labelledby="report-title">
+          <div class="panel-head">
+            <h3 id="report-title">report.json</h3>
+            <span id="verdict" class="verdict">—</span>
+          </div>
+          <div class="summary" id="summary" aria-live="polite"></div>
+          <div class="block">
+            <h4>Tool calls</h4>
+            <div id="toolcalls" class="toolcalls"><p class="muted">No tool calls in this stream.</p></div>
+          </div>
+          <div class="block">
+            <h4>Findings</h4>
+            <ul id="findings" class="findings"><li class="muted">No findings.</li></ul>
+          </div>
+          <details class="raw">
+            <summary>Raw JSON report</summary>
+            <pre id="raw"></pre>
+          </details>
+        </section>
+      </div>
+    </section>
+
+    <section class="how" aria-labelledby="how-title">
+      <p class="eyebrow">WHAT IT CATCHES</p>
+      <h2 id="how-title">Six invariants that break real clients.</h2>
+      <div class="cards">
+        <article><span>01</span><h3>Missing identity</h3><p>A tool call with a name but no <code>id</code> forces the client to invent one for the later <code>tool_call_id</code>.</p></article>
+        <article><span>02</span><h3>Index gaps</h3><p>Parallel calls indexed 0 and 2 can be silently merged or dropped by an aggregator.</p></article>
+        <article><span>03</span><h3>Conflicting ids</h3><p>The same call changes id mid-stream, or two calls share one id.</p></article>
+        <article><span>04</span><h3>Bad arguments</h3><p>Accumulated argument fragments are not valid JSON when the stream ends.</p></article>
+        <article><span>05</span><h3>Finish mismatch</h3><p>Tool calls without <code>finish_reason: "tool_calls"</code>, or the reverse.</p></article>
+        <article><span>06</span><h3>Termination</h3><p>No <code>[DONE]</code>, duplicate <code>[DONE]</code>, or chunks after it.</p></article>
+      </div>
+    </section>
+
+    <section class="flow" aria-labelledby="flow-title">
+      <div>
+        <p class="eyebrow">ARCHITECTURE</p>
+        <h2 id="flow-title">One engine, three surfaces.</h2>
+        <p>The same zero-dependency analyzer powers the npm library, the CLI, and this page. Capture once, replay anywhere.</p>
+      </div>
+      <img src="../assets/flow.svg" alt="Flow: captured SSE enters parseSSE, then analyzeChatStream, producing a JSON report, CLI exit code, and browser playground" />
+    </section>
+  </main>
+
+  <footer class="wrap footer">
+    <p>MIT © Lebyy · <a href="https://github.com/Lebyy/streamgate">GitHub</a> · <a href="https://github.com/Lebyy/streamgate/issues/1">Validation issue</a></p>
+    <p class="muted">Boundary conformance only. Valid JSON does not prove the model's arguments are semantically correct.</p>
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

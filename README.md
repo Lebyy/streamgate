@@ -12,7 +12,7 @@ Paste a captured SSE response and get a deterministic report on **tool-call iden
 [![License](https://img.shields.io/badge/license-MIT-22C55E?style=for-the-badge)](LICENSE)
 [![Status](https://img.shields.io/badge/status-MVP-FFC857?style=for-the-badge)](#-scope-and-limits)
 
-[**Playground**](public/index.html) · [**Run the CLI**](#-run-it) · [**Validation issue**](https://github.com/Lebyy/streamgate/issues/1) · [**Found a bug?**](https://github.com/Lebyy/streamgate/issues)
+[**Playground**](https://lebyy.github.io/streamgate/) · [**Run the CLI**](#-run-it) · [**Validation issue**](https://github.com/Lebyy/streamgate/issues/1) · [**Found a bug?**](https://github.com/Lebyy/streamgate/issues)
 
 </div>
 
@@ -69,7 +69,7 @@ Exit codes: `0` conforming · `1` findings · `2` invalid input/usage.
 
 ```sh
 npm run playground
-# http://localhost:4173/public/
+# http://localhost:4173/docs/
 ```
 
 Open the page, paste a stream, or load one of the four sample fixtures. Everything runs in the browser — nothing is uploaded.
