@@ -23,6 +23,7 @@ export interface Finding {
 
 export interface ReconstructedToolCall {
   index: number | null;
+  choice: number;
   id: string | null;
   name: string | null;
   arguments: string;

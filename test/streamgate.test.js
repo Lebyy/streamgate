@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseSSE } from "../src/sse.js";
@@ -101,7 +102,22 @@ test("two choices with tool calls at the same index are kept apart", () => {
   assert.equal(report.ok, true);
   assert.equal(report.summary.toolCallCount, 2);
   assert.deepEqual(report.toolCalls.map((c) => c.id).sort(), ["call_a", "call_b"]);
+  assert.deepEqual(report.toolCalls.map((c) => c.choice).sort(), [0, 1]);
   assert.deepEqual(report.toolCalls.map((c) => c.argumentsParsed).sort((a, b) => a.x - b.x), [{ x: 1 }, { y: 2 }]);
+  assert.deepEqual(report.findings, []);
+});
+
+test("llama.cpp n=2 recording keeps the two interleaved choices apart", () => {
+  const report = analyzeChatStream(readFileSync(fixture("llamacpp-n2-tool-calls.sse"), "utf8"));
+  assert.equal(report.ok, true);
+  assert.equal(report.summary.toolCallCount, 2);
+  assert.deepEqual(report.toolCalls.map((c) => c.choice), [0, 1]);
+  assert.deepEqual(report.toolCalls.map((c) => c.argumentsParsed), [
+    { city: "Zurich" },
+    { city: "Zurich", unit: "celsius" },
+  ]);
+  assert.equal(report.toolCalls[0].id, "1PRWaqnYMWdKbo0vbcGOokbzCVMXF8jt");
+  assert.equal(report.toolCalls[1].id, "ptSyJOOWmTIAZBHJUxJhyPhRDxQNOU1R");
   assert.deepEqual(report.findings, []);
 });
 

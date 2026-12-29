@@ -4,6 +4,7 @@
 - `missing-id.sse` — a tool call with a name and arguments but no `id`.
 - `index-gap.sse` — tool-call indexes 0 and 2, missing 1.
 - `no-done.sse` — a complete text stream without `[DONE]`.
+- `llamacpp-n2-tool-calls.sse` — real recording from `ghcr.io/ggml-org/llama.cpp:server` build `b13741-96585a55b` (`--jinja -np 4`, `n: 2`): two choices interleaved in separate events, each with a tool call at index 0. Shared in issue #1.
 - `dynamo-16212.sse` — tool call index 0 is identity-incomplete while call index 1 is complete; reproduces the `dynamo #16212` selection hazard.
 
 ## Responses API fixtures

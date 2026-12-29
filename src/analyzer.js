@@ -82,7 +82,7 @@ export function analyzeChatStream(sseText, options = {}) {
         }
         const key = hasIndex ? `c:${choiceIndex}:i:${tc.index}` : `c:${choiceIndex}:a:${event.index}:${arrayIndex}`;
         if (!toolCalls.has(key)) {
-          toolCalls.set(key, { index: hasIndex ? tc.index : null, id: null, name: null, arguments: "", firstEvent: event.index, events: 0 });
+          toolCalls.set(key, { index: hasIndex ? tc.index : null, choice: choiceIndex, id: null, name: null, arguments: "", firstEvent: event.index, events: 0 });
         }
         const call = toolCalls.get(key);
         call.events += 1;
@@ -184,6 +184,7 @@ export function analyzeChatStream(sseText, options = {}) {
     },
     toolCalls: calls.map((c) => ({
       index: c.index,
+      choice: c.choice,
       id: c.id,
       name: c.name,
       arguments: c.arguments,
