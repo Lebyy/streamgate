@@ -161,6 +161,7 @@ TypeScript declarations are included at `types/index.d.ts`.
 - ✅ Responses API `response.*` streaming event family
 - ✅ comments, multi-line `data:`, CRLF, unterminated final event
 - ✅ tool-call reconstruction, parallel calls, index and identity checks
+- ✅ multiple choices per chunk: tool calls are tracked per choice, so two choices using the same tool-call index stay separate
 - ✅ CLI, browser playground, TypeScript declarations
 - ✅ `--single-tool-call` mode for `parallel_tool_calls: false` captures
 - ❌ no live endpoint probing, proxy, or network

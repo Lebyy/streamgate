@@ -88,6 +88,23 @@ test("duplicate and conflicting tool-call ids are reported", () => {
   assert.ok(report.findings.some((f) => f.code === "conflicting_tool_call_id"));
 });
 
+test("two choices with tool calls at the same index are kept apart", () => {
+  const text = sse(
+    chunk([
+      { index: 0, delta: { tool_calls: [{ index: 0, id: "call_a", type: "function", function: { name: "f", arguments: "{\"x\":1}" } }] }, finish_reason: null },
+      { index: 1, delta: { tool_calls: [{ index: 0, id: "call_b", type: "function", function: { name: "g", arguments: "{\"y\":2}" } }] }, finish_reason: null },
+    ]),
+    chunk([{ index: 0, delta: {}, finish_reason: "tool_calls" }, { index: 1, delta: {}, finish_reason: "tool_calls" }]),
+    "[DONE]",
+  );
+  const report = analyzeChatStream(text);
+  assert.equal(report.ok, true);
+  assert.equal(report.summary.toolCallCount, 2);
+  assert.deepEqual(report.toolCalls.map((c) => c.id).sort(), ["call_a", "call_b"]);
+  assert.deepEqual(report.toolCalls.map((c) => c.argumentsParsed).sort((a, b) => a.x - b.x), [{ x: 1 }, { y: 2 }]);
+  assert.deepEqual(report.findings, []);
+});
+
 test("invalid tool arguments JSON is reported", () => {
   const text = sse(
     chunk([{ index: 0, delta: { tool_calls: [{ index: 0, id: "call_a", type: "function", function: { name: "w", arguments: "{bad" } }] }, finish_reason: null }]),

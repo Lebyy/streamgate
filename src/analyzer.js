@@ -61,8 +61,9 @@ export function analyzeChatStream(sseText, options = {}) {
       continue;
     }
 
-    for (const choice of chunk.choices) {
+    for (const [choicePosition, choice] of chunk.choices.entries()) {
       if (!isObject(choice)) continue;
+      const choiceIndex = Number.isInteger(choice.index) ? choice.index : choicePosition;
       const delta = isObject(choice.delta) ? choice.delta : {};
       if (typeof delta.content === "string") texts.push(delta.content);
       if (typeof choice.finish_reason === "string" && choice.finish_reason !== null) {
@@ -79,7 +80,7 @@ export function analyzeChatStream(sseText, options = {}) {
         if (!hasIndex) {
           findings.push(finding("missing_tool_call_index", `Event ${event.index} tool call delta has no non-negative integer index.`, { eventIndex: event.index, arrayIndex }));
         }
-        const key = hasIndex ? `i:${tc.index}` : `a:${event.index}:${arrayIndex}`;
+        const key = hasIndex ? `c:${choiceIndex}:i:${tc.index}` : `c:${choiceIndex}:a:${event.index}:${arrayIndex}`;
         if (!toolCalls.has(key)) {
           toolCalls.set(key, { index: hasIndex ? tc.index : null, id: null, name: null, arguments: "", firstEvent: event.index, events: 0 });
         }
