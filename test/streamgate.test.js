@@ -135,6 +135,32 @@ test("llama.cpp n=4 recording keeps eight parallel calls across four choices apa
   assert.deepEqual(report.findings, []);
 });
 
+test("index gaps are per choice, so a call in another choice cannot mask a gap", () => {
+  const masked = analyzeChatStream(readFileSync(fixture("masked-index-gap.sse"), "utf8"));
+  assert.equal(masked.ok, false);
+  const gap = masked.findings.find((f) => f.code === "tool_call_index_gap");
+  assert.ok(gap, "expected tool_call_index_gap");
+  assert.deepEqual(gap.missingIndexes, [0]);
+  assert.equal(gap.choice, 1);
+  assert.match(gap.message, /choice 1/);
+
+  const control = analyzeChatStream(readFileSync(fixture("masked-index-gap-control.sse"), "utf8"));
+  assert.equal(control.ok, true);
+  assert.equal(control.summary.toolCallCount, 2);
+  assert.deepEqual(control.findings, []);
+});
+
+test("CLI masked-index-gap fixture exits 1 and its control exits 0", () => {
+  const masked = runCli(["--file", fixture("masked-index-gap.sse"), "--format", "text"]);
+  assert.equal(masked.status, 1);
+  assert.match(masked.stdout, /tool_call_index_gap/);
+  assert.match(masked.stdout, /choice 1/);
+
+  const control = runCli(["--file", fixture("masked-index-gap-control.sse"), "--format", "text"]);
+  assert.equal(control.status, 0);
+  assert.match(control.stdout, /^PASS —/);
+});
+
 test("invalid tool arguments JSON is reported", () => {
   const text = sse(
     chunk([{ index: 0, delta: { tool_calls: [{ index: 0, id: "call_a", type: "function", function: { name: "w", arguments: "{bad" } }] }, finish_reason: null }]),

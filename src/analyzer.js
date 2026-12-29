@@ -137,13 +137,21 @@ export function analyzeChatStream(sseText, options = {}) {
     }
   }
 
-  const indexed = calls.filter((c) => c.index !== null).map((c) => c.index);
-  if (indexed.length > 0) {
+  // Indexes are per choice: each choice has its own tool-call sequence starting at 0.
+  // Pooling them would let a call in another choice hide a gap in this one.
+  const indexesByChoice = new Map();
+  for (const c of calls) {
+    if (c.index === null) continue;
+    if (!indexesByChoice.has(c.choice)) indexesByChoice.set(c.choice, []);
+    indexesByChoice.get(c.choice).push(c.index);
+  }
+  for (const [choiceIndex, indexed] of [...indexesByChoice.entries()].sort((a, b) => a[0] - b[0])) {
     const max = Math.max(...indexed);
     const missing = [];
     for (let i = 0; i <= max; i += 1) if (!indexed.includes(i)) missing.push(i);
     if (missing.length > 0) {
-      findings.push(finding("tool_call_index_gap", `Tool call indexes are not contiguous; missing: ${missing.join(", ")}.`, { missingIndexes: missing }));
+      const where = indexesByChoice.size > 1 ? ` in choice ${choiceIndex}` : "";
+      findings.push(finding("tool_call_index_gap", `Tool call indexes are not contiguous${where}; missing: ${missing.join(", ")}.`, { missingIndexes: missing, choice: indexesByChoice.size > 1 ? choiceIndex : undefined }));
     }
   }
 

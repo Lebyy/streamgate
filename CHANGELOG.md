@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- `tool_call_index_gap` is now evaluated per choice. Indexes were pooled across choices, so a call in one choice could hide a missing index in another: a second choice starting at tool index 1 passed when a first choice supplied index 0. Reported in #1 by `BNB-LG` with a synthetic two-choice stream; the gap now reports `choice 1; missing: 0`.
+- The `tool_call_index_gap` finding carries `choice` when the stream has more than one choice, and its message names the choice.
+
+### Tests
+
+- Added `fixtures/masked-index-gap.sse` and `fixtures/masked-index-gap-control.sse` with a unit test and a CLI exit-code test (1 vs 0). With the analyzer change reverted, the new tests fail.
+- `npm test`: **32 passing tests**.
+
 ## v0.1.0 — initial release
 
 First public release of StreamGate, an offline SSE conformance engine for OpenAI-compatible streams.

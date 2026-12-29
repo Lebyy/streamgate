@@ -8,7 +8,7 @@ Paste a captured SSE response and get a deterministic report on **tool-call iden
 
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A520-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![Runtime dependencies](https://img.shields.io/badge/runtime_dependencies-0-4F8CFF?style=for-the-badge)](#-scope-and-limits)
-[![Tests](https://img.shields.io/badge/tests-30_passing-2DE2BD?style=for-the-badge&logo=githubactions&logoColor=white)](test/streamgate.test.js)
+[![Tests](https://img.shields.io/badge/tests-32_passing-2DE2BD?style=for-the-badge&logo=githubactions&logoColor=white)](test/streamgate.test.js)
 [![License](https://img.shields.io/badge/license-MIT-22C55E?style=for-the-badge)](LICENSE)
 [![Status](https://img.shields.io/badge/status-MVP-FFC857?style=for-the-badge)](#-scope-and-limits)
 
@@ -101,7 +101,7 @@ Open the page, paste a stream, or load one of the six sample fixtures. Everythin
 | One tool call when `parallel_tool_calls` is false | `too_many_tool_calls` |
 | Tool call has a function `name` | `missing_tool_call_name` |
 | Tool-call deltas have a non-negative `index` | `missing_tool_call_index` |
-| Indexes are contiguous from `0` | `tool_call_index_gap` |
+| Indexes are contiguous from `0`, per choice | `tool_call_index_gap` |
 | One call cannot reuse or change an `id` | `duplicate_tool_call_id`, `conflicting_tool_call_id` |
 | One call cannot change its `name` | `conflicting_tool_call_name` |
 | Accumulated arguments are valid JSON | `invalid_tool_arguments` |
@@ -153,7 +153,7 @@ TypeScript declarations are included at `types/index.d.ts`.
 
 ## 🧪 Tests
 
-`npm test` runs the Node.js test runner across the parser, both analyzers, the CLI, and all nine fixtures. Current suite: **30 passing tests**.
+`npm test` runs the Node.js test runner across the parser, both analyzers, the CLI, and all eleven fixtures. Current suite: **32 passing tests**.
 
 ## 🔍 Scope and limits
 
@@ -162,6 +162,7 @@ TypeScript declarations are included at `types/index.d.ts`.
 - ✅ comments, multi-line `data:`, CRLF, unterminated final event
 - ✅ tool-call reconstruction, parallel calls, index and identity checks
 - ✅ multiple choices: tool calls are tracked per choice, so choices using the same tool-call index stay separate, whether they arrive in one chunk or interleaved across events
+  - ✅ index gaps are checked per choice, so a call in one choice cannot mask a missing index in another
 - ✅ CLI, browser playground, TypeScript declarations
 - ✅ `--single-tool-call` mode for `parallel_tool_calls: false` captures
 - ❌ no live endpoint probing, proxy, or network

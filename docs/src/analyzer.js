@@ -61,8 +61,9 @@ export function analyzeChatStream(sseText, options = {}) {
       continue;
     }
 
-    for (const choice of chunk.choices) {
+    for (const [choicePosition, choice] of chunk.choices.entries()) {
       if (!isObject(choice)) continue;
+      const choiceIndex = Number.isInteger(choice.index) ? choice.index : choicePosition;
       const delta = isObject(choice.delta) ? choice.delta : {};
       if (typeof delta.content === "string") texts.push(delta.content);
       if (typeof choice.finish_reason === "string" && choice.finish_reason !== null) {
@@ -79,9 +80,9 @@ export function analyzeChatStream(sseText, options = {}) {
         if (!hasIndex) {
           findings.push(finding("missing_tool_call_index", `Event ${event.index} tool call delta has no non-negative integer index.`, { eventIndex: event.index, arrayIndex }));
         }
-        const key = hasIndex ? `i:${tc.index}` : `a:${event.index}:${arrayIndex}`;
+        const key = hasIndex ? `c:${choiceIndex}:i:${tc.index}` : `c:${choiceIndex}:a:${event.index}:${arrayIndex}`;
         if (!toolCalls.has(key)) {
-          toolCalls.set(key, { index: hasIndex ? tc.index : null, id: null, name: null, arguments: "", firstEvent: event.index, events: 0 });
+          toolCalls.set(key, { index: hasIndex ? tc.index : null, choice: choiceIndex, id: null, name: null, arguments: "", firstEvent: event.index, events: 0 });
         }
         const call = toolCalls.get(key);
         call.events += 1;
@@ -115,7 +116,8 @@ export function analyzeChatStream(sseText, options = {}) {
     if (a.index === null && b.index === null) return 0;
     if (a.index === null) return 1;
     if (b.index === null) return -1;
-    return a.index - b.index;
+    if (a.index !== b.index) return a.index - b.index;
+    return a.choice - b.choice;
   });
 
   for (const call of calls) {
@@ -135,13 +137,21 @@ export function analyzeChatStream(sseText, options = {}) {
     }
   }
 
-  const indexed = calls.filter((c) => c.index !== null).map((c) => c.index);
-  if (indexed.length > 0) {
+  // Indexes are per choice: each choice has its own tool-call sequence starting at 0.
+  // Pooling them would let a call in another choice hide a gap in this one.
+  const indexesByChoice = new Map();
+  for (const c of calls) {
+    if (c.index === null) continue;
+    if (!indexesByChoice.has(c.choice)) indexesByChoice.set(c.choice, []);
+    indexesByChoice.get(c.choice).push(c.index);
+  }
+  for (const [choiceIndex, indexed] of [...indexesByChoice.entries()].sort((a, b) => a[0] - b[0])) {
     const max = Math.max(...indexed);
     const missing = [];
     for (let i = 0; i <= max; i += 1) if (!indexed.includes(i)) missing.push(i);
     if (missing.length > 0) {
-      findings.push(finding("tool_call_index_gap", `Tool call indexes are not contiguous; missing: ${missing.join(", ")}.`, { missingIndexes: missing }));
+      const where = indexesByChoice.size > 1 ? ` in choice ${choiceIndex}` : "";
+      findings.push(finding("tool_call_index_gap", `Tool call indexes are not contiguous${where}; missing: ${missing.join(", ")}.`, { missingIndexes: missing, choice: indexesByChoice.size > 1 ? choiceIndex : undefined }));
     }
   }
 
@@ -183,6 +193,7 @@ export function analyzeChatStream(sseText, options = {}) {
     },
     toolCalls: calls.map((c) => ({
       index: c.index,
+      choice: c.choice,
       id: c.id,
       name: c.name,
       arguments: c.arguments,
