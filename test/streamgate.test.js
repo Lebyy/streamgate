@@ -121,6 +121,20 @@ test("llama.cpp n=2 recording keeps the two interleaved choices apart", () => {
   assert.deepEqual(report.findings, []);
 });
 
+test("llama.cpp n=4 recording keeps eight parallel calls across four choices apart", () => {
+  const report = analyzeChatStream(readFileSync(fixture("llamacpp-n4-tool-calls.sse"), "utf8"));
+  assert.equal(report.ok, true);
+  assert.equal(report.summary.toolCallCount, 8);
+  assert.deepEqual(report.toolCalls.map((c) => [c.choice, c.index]), [
+    [0, 0], [1, 0], [2, 0], [3, 0],
+    [0, 1], [1, 1], [2, 1], [3, 1],
+  ]);
+  assert.equal(report.toolCalls[0].argumentsParsed.city, "Zurich");
+  assert.equal(report.toolCalls[4].argumentsParsed.city, "Bern");
+  assert.equal(new Set(report.toolCalls.map((c) => c.id)).size, 8);
+  assert.deepEqual(report.findings, []);
+});
+
 test("invalid tool arguments JSON is reported", () => {
   const text = sse(
     chunk([{ index: 0, delta: { tool_calls: [{ index: 0, id: "call_a", type: "function", function: { name: "w", arguments: "{bad" } }] }, finish_reason: null }]),
